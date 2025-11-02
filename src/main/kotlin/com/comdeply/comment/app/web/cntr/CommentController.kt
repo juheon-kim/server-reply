@@ -14,6 +14,20 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.*
 
+/**
+ * 댓글 관리 컨트롤러
+ *
+ * 댓글의 CRUD 작업과 좋아요/싫어요 기능을 처리하는 REST API 컨트롤러입니다.
+ *
+ * 주요 기능:
+ * - 댓글 목록 조회 (평면/계층 구조)
+ * - 댓글 작성, 수정, 삭제
+ * - 좋아요/싫어요 기능
+ * - 댓글 정렬 및 재정렬
+ * - 댓글 수 조회 (단일/배치)
+ *
+ * 모든 API는 JWT 인증이 필요합니다 (일부 공개 API 제외).
+ */
 @Tag(name = "댓글 관리", description = "댓글 CRUD 및 좋아요/싫어요 API")
 @RestController
 @RequestMapping("/comments")

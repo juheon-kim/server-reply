@@ -1,3 +1,18 @@
+/**
+ * Reply Backend - Gradle 빌드 스크립트
+ *
+ * Spring Boot와 Kotlin 기반 댓글 시스템 백엔드 프로젝트의 빌드 설정입니다.
+ *
+ * 주요 의존성:
+ * - Spring Boot 3.2.0
+ * - Kotlin 1.9.20
+ * - JWT 인증 (jjwt)
+ * - MariaDB (데이터베이스)
+ * - Redis (캐시)
+ * - Cloudflare R2 SDK (파일 저장소)
+ * - PortOne 연동 (결제 시스템)
+ * - Swagger/OpenAPI (API 문서화)
+ */
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {

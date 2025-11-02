@@ -19,6 +19,24 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDateTime
 
+/**
+ * 댓글 서비스
+ *
+ * 댓글의 비즈니스 로직을 처리하는 서비스 클래스입니다.
+ * 댓글 CRUD, 계층 구조 관리, 좋아요/싫어요, 정렬 등의 기능을 제공합니다.
+ *
+ * 주요 기능:
+ * - 댓글 목록 조회 (평면/계층 구조)
+ * - 댓글 생성, 수정, 삭제 (Soft Delete)
+ * - 계층형 댓글 구조 관리 (최대 깊이 제한)
+ * - 좋아요/싫어요 처리
+ * - 댓글 정렬 및 재정렬
+ * - 댓글 수 조회 (단일/배치)
+ *
+ * 정렬 방식:
+ * - 소수점 기반 sortOrder를 사용하여 유연한 정렬 지원
+ * - 예: 1.0, 1.1, 1.2 (첫 번째 댓글과 그 답글들)
+ */
 @Service
 @Transactional
 class CommentService(
@@ -36,6 +54,16 @@ class CommentService(
 
     /**
      * 댓글 목록 조회 (평면 구조)
+     *
+     * 댓글을 페이지네이션하여 평면 구조로 반환합니다.
+     * 대댓글 관계 없이 모든 댓글을 일렬로 나열합니다.
+     *
+     * @param siteKey 사이트 키
+     * @param pageId 페이지 ID
+     * @param page 페이지 번호 (0부터 시작)
+     * @param size 페이지 크기
+     * @param userId 현재 사용자 ID (좋아요 여부 확인용, null 가능)
+     * @return 댓글 목록 응답 (페이지네이션 정보 포함)
      */
     fun getComments(siteKey: String, pageId: String, page: Int, size: Int, userId: Long?): CommentListResponse {
         val pageable: Pageable = PageRequest.of(page, size)
@@ -58,6 +86,16 @@ class CommentService(
 
     /**
      * 댓글 목록 조회 (계층 구조)
+     *
+     * 댓글을 부모-자식 관계를 유지한 계층 구조로 반환합니다.
+     * 최상위 댓글들을 페이지네이션하고, 각 댓글의 하위 댓글들을 재귀적으로 포함합니다.
+     *
+     * @param siteKey 사이트 키
+     * @param pageId 페이지 ID
+     * @param page 페이지 번호 (0부터 시작)
+     * @param size 페이지 크기 (최상위 댓글 기준)
+     * @param userId 현재 사용자 ID (좋아요 여부 확인용, null 가능)
+     * @return 댓글 목록 응답 (계층 구조, 페이지네이션 정보 포함)
      */
     fun getCommentsHierarchy(siteKey: String, pageId: String, page: Int, size: Int, userId: Long?): CommentListResponse {
         val pageable: Pageable = PageRequest.of(page, size)
@@ -88,6 +126,14 @@ class CommentService(
 
     /**
      * 댓글 계층 구조 생성 (재귀 방식)
+     *
+     * 주어진 댓글과 그 하위 댓글들을 재귀적으로 탐색하여 계층 구조를 생성합니다.
+     * 데이터베이스 조회가 여러 번 발생할 수 있어 성능상 비효율적일 수 있습니다.
+     *
+     * @param comment 루트 댓글
+     * @param userId 현재 사용자 ID (좋아요 여부 확인용, null 가능)
+     * @param currentDepth 현재 깊이
+     * @return 계층 구조를 가진 댓글 응답 객체
      */
     private fun buildCommentHierarchy(comment: Comment, userId: Long?, currentDepth: Int): CommentResponse {
         // 3단계 이후의 댓글들도 계층 구조로 표시 (무한 깊이)
@@ -99,6 +145,16 @@ class CommentService(
 
     /**
      * 댓글 계층 구조 생성 (최적화된 맵 기반)
+     *
+     * 미리 조회한 댓글 맵을 기반으로 계층 구조를 생성합니다.
+     * 재귀 방식보다 효율적이며, 데이터베이스 조회 횟수를 최소화합니다.
+     *
+     * @param comment 루트 댓글
+     * @param childrenMap 부모 ID를 키로 하는 자식 댓글 맵
+     * @param commentMap 댓글 ID를 키로 하는 댓글 맵 (미사용)
+     * @param userId 현재 사용자 ID (좋아요 여부 확인용, null 가능)
+     * @param currentDepth 현재 깊이
+     * @return 계층 구조를 가진 댓글 응답 객체
      */
     private fun buildCommentHierarchyOptimized(
         comment: Comment,
@@ -117,6 +173,21 @@ class CommentService(
 
     /**
      * 새 댓글 생성
+     *
+     * 새로운 댓글을 생성합니다. 부모 댓글 ID가 제공되면 대댓글로 생성됩니다.
+     * 댓글 생성 시 다음 작업을 수행합니다:
+     * - 사이트 활성화 상태 확인
+     * - 구독 댓글 한도 확인 (사이트 소유자 기준)
+     * - 부모 댓글 검증 및 깊이 계산
+     * - 정렬 순서 계산 (소수점 기반)
+     * - 구독 댓글 수 증가
+     *
+     * @param request 댓글 생성 요청 (사이트 키, 페이지 ID, 내용, 부모 댓글 ID 등)
+     * @param userId 작성자 사용자 ID
+     * @param ipAddress 작성자 IP 주소 (옵션)
+     * @return 생성된 댓글 응답 객체
+     * @throws IllegalArgumentException 사이트를 찾을 수 없거나, 부모 댓글이 존재하지 않는 경우
+     * @throws IllegalStateException 월 댓글 한도를 초과한 경우
      */
     fun createComment(request: CommentCreateRequest, userId: Long, ipAddress: String? = null): CommentResponse {
         val user = userRepository.findById(userId).orElseThrow { IllegalArgumentException("User not found") }
@@ -173,6 +244,21 @@ class CommentService(
 
     /**
      * 댓글 정렬 순서 계산 (소수점 기반)
+     *
+     * 소수점 기반 정렬 시스템을 사용하여 새로운 댓글의 정렬 순서를 계산합니다.
+     * - 최상위 댓글: 1.0, 2.0, 3.0... (정수 부분 증가)
+     * - 첫 번째 답글: 부모가 1.0이면 1.100
+     * - 다음 답글: 이전 답글이 1.100이면 1.110
+     *
+     * 이 방식의 장점:
+     * - 중간 삽입 시 전체 재정렬 불필요
+     * - 무한한 댓글 삽입 공간 제공
+     *
+     * @param siteKey 사이트 키
+     * @param pageId 페이지 ID
+     * @param parentId 부모 댓글 ID (null이면 최상위 댓글)
+     * @param parentComment 부모 댓글 객체 (null이면 최상위 댓글)
+     * @return 계산된 정렬 순서 (BigDecimal)
      */
     private fun calculateSortOrder(siteKey: String, pageId: String, parentId: Long?, parentComment: Comment?): BigDecimal {
         return if (parentId == null) {

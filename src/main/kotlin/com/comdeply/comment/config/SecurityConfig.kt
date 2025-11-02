@@ -18,6 +18,19 @@ import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 
+/**
+ * Spring Security 설정 클래스
+ *
+ * 애플리케이션의 보안 설정을 담당합니다.
+ * JWT 인증, OAuth2 소셜 로그인, CORS 설정 등을 구성합니다.
+ *
+ * 주요 기능:
+ * - JWT 기반 인증 필터 설정
+ * - OAuth2 소셜 로그인 (카카오, 구글, 네이버) 설정
+ * - CORS 설정
+ * - 공개 API 경로 설정
+ * - 세션 관리 정책 설정 (STATELESS)
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)

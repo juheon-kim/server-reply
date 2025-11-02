@@ -15,6 +15,27 @@ import org.springframework.stereotype.Component
 import org.springframework.util.StringUtils
 import org.springframework.web.filter.OncePerRequestFilter
 
+/**
+ * JWT 인증 필터
+ *
+ * HTTP 요청에서 JWT 토큰을 추출하고 검증하여 Spring Security 인증 컨텍스트에 설정합니다.
+ * OncePerRequestFilter를 상속받아 각 요청당 한 번만 실행됩니다.
+ *
+ * 동작 방식:
+ * 1. Authorization 헤더에서 JWT 토큰 추출
+ * 2. 토큰 유효성 검증
+ * 3. 토큰에서 사용자/관리자 ID 추출
+ * 4. 사용자 정보 조회 및 인증 컨텍스트 설정
+ *
+ * 특별 처리:
+ * - /api/contact/ 경로는 JWT 검증 제외 (공개 API)
+ * - 관리자 토큰(type: "admin")과 일반 사용자 토큰을 구분 처리
+ *
+ * @property tokenProvider JWT 토큰 생성 및 검증 컴포넌트
+ * @property userService 사용자 서비스
+ * @property adminService 관리자 서비스
+ * @property jwtSecret JWT 서명 키 (application.yml에서 주입)
+ */
 @Component
 class JwtAuthenticationFilter(
     private val tokenProvider: JwtTokenProvider,
